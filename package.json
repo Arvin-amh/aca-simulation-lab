@@ -1,0 +1,10 @@
+{
+  "name": "aca-simulation-lab",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "python3 scripts/dev.py",
+    "build": "npm --prefix Cache-Replacement-Simulator/frontend run build",
+    "test": "python3 scripts/verify.py"
+  }
+}

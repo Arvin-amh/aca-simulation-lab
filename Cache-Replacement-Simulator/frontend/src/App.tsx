@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
-import CacheSimulator from './CacheSimulator'
-import SchedulingSimulator from '../../../gui/src/App'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import './Shell.css'
 
 type Lab = 'home' | 'scheduling' | 'cache'
+
+const CacheSimulator = lazy(() => import('./CacheSimulator'))
+const SchedulingSimulator = lazy(() => import('../../../gui/src/App'))
 
 const hashToLab = (): Lab => {
   const value = window.location.hash.replace('#/', '')
@@ -57,7 +58,9 @@ export default function App() {
       </nav>
 
       <main className="lab-shell__content">
-        {lab === 'scheduling' ? <SchedulingSimulator /> : <CacheSimulator />}
+        <Suspense fallback={<div className="lab-loading">Preparing simulator…</div>}>
+          {lab === 'scheduling' ? <SchedulingSimulator /> : <CacheSimulator />}
+        </Suspense>
       </main>
     </div>
   )

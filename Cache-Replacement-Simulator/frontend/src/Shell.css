@@ -338,6 +338,18 @@ button {
   min-width: 0;
 }
 
+.lab-loading {
+  min-height: calc(100vh - 58px);
+  display: grid;
+  place-items: center;
+  color: var(--shell-muted);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.8rem;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(45, 212, 191, 0.1), transparent 24rem),
+    #0b1017;
+}
+
 @media (max-width: 760px) {
   .launcher {
     padding: 2rem 1rem;
