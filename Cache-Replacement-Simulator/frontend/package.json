@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "test:coherence": "node --test src/coherence/engine.test.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },

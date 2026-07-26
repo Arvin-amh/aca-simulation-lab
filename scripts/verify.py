@@ -17,6 +17,7 @@ def run(command: list[str], cwd: Path) -> None:
 
 def main() -> None:
     run(["python3", "-m", "unittest", "discover", "-s", "tests", "-v"], BACKEND)
+    run(["npm", "run", "test:coherence"], FRONTEND)
     run(["npm", "run", "build"], FRONTEND)
 
 
