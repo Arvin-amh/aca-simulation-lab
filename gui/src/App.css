@@ -1,6 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Sora:wght@400;500;600;700&display=swap');
 
-:root {
+@scope (.scheduling-simulator) {
+:scope {
   --bg0: #0f1419;
   --bg1: #161d25;
   --bg2: #1c2632;
@@ -406,4 +407,5 @@ select:focus {
   .topbar-note {
     text-align: left;
   }
+}
 }

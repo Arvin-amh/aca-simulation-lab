@@ -53,6 +53,7 @@ function App() {
   };
 
   return (
+    <div className="scheduling-simulator">
     <div className="app">
       <header className="topbar">
         <div>
@@ -96,6 +97,7 @@ function App() {
           <SimulationTables snapshot={current} mode={mode} />
         </section>
       </main>
+    </div>
     </div>
   );
 }

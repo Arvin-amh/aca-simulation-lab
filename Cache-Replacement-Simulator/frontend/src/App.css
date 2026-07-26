@@ -1,4 +1,5 @@
-:root {
+@scope (.cache-simulator) {
+:scope {
   --bg0: #0b1017;
   --bg1: #121820;
   --bg2: #1a2330;
@@ -607,4 +608,5 @@ th {
   100% {
     box-shadow: 0 0 0 10px rgba(194, 65, 12, 0);
   }
+}
 }
