@@ -1,14 +1,15 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import './Shell.css'
 
-type Lab = 'home' | 'scheduling' | 'cache'
+type Lab = 'home' | 'scheduling' | 'cache' | 'coherence'
 
 const CacheSimulator = lazy(() => import('./CacheSimulator'))
 const SchedulingSimulator = lazy(() => import('../../../gui/src/App'))
+const CoherenceSimulator = lazy(() => import('./coherence/CoherenceSimulator.tsx'))
 
 const hashToLab = (): Lab => {
   const value = window.location.hash.replace('#/', '')
-  return value === 'scheduling' || value === 'cache' ? value : 'home'
+  return value === 'scheduling' || value === 'cache' || value === 'coherence' ? value : 'home'
 }
 
 export default function App() {
@@ -51,6 +52,13 @@ export default function App() {
           >
             Cache Replacement
           </button>
+          <button
+            className={lab === 'coherence' ? 'lab-nav__tab lab-nav__tab--active' : 'lab-nav__tab'}
+            type="button"
+            onClick={() => navigate('coherence')}
+          >
+            Cache Coherence
+          </button>
         </div>
         <button className="lab-nav__home" type="button" onClick={() => navigate('home')}>
           All labs
@@ -59,7 +67,13 @@ export default function App() {
 
       <main className="lab-shell__content">
         <Suspense fallback={<div className="lab-loading">Preparing simulator…</div>}>
-          {lab === 'scheduling' ? <SchedulingSimulator /> : <CacheSimulator />}
+          {lab === 'scheduling' ? (
+            <SchedulingSimulator />
+          ) : lab === 'cache' ? (
+            <CacheSimulator />
+          ) : (
+            <CoherenceSimulator />
+          )}
         </Suspense>
       </main>
     </div>
@@ -81,8 +95,8 @@ function Launcher({ onOpen }: { onOpen: (lab: Lab) => void }) {
           <em>one cycle at a time.</em>
         </h1>
         <p className="launcher__intro">
-          Two interactive laboratories for studying instruction-level parallelism
-          and memory hierarchy behavior.
+          Three interactive laboratories for studying instruction-level parallelism,
+          memory hierarchy behavior, and multicore cache coherence.
         </p>
       </section>
 
@@ -123,6 +137,28 @@ function Launcher({ onOpen }: { onOpen: (lab: Lab) => void }) {
           <span className="lab-card__meta">
             <span>Live trace</span>
             <span>Benchmarks</span>
+            <b>Open lab →</b>
+          </span>
+        </button>
+
+        <button className="lab-card lab-card--coherence" type="button" onClick={() => onOpen('coherence')}>
+          <span className="lab-card__number">03</span>
+          <span className="lab-card__icon lab-card__icon--coherence" aria-hidden>
+            <i /><i /><i /><i />
+            <b />
+          </span>
+          <span className="lab-card__body">
+            <span className="lab-card__tag">Multicore memory systems</span>
+            <strong>Cache Coherence</strong>
+            <span>
+              Step through directory MESI, detect true and false sharing, and compare
+              the paper’s FSDetect and FSLite extensions on the same trace.
+            </span>
+          </span>
+          <span className="lab-card__meta">
+            <span>MESI</span>
+            <span>FSDetect</span>
+            <span>FSLite</span>
             <b>Open lab →</b>
           </span>
         </button>

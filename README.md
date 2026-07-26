@@ -1,13 +1,14 @@
 # ACA Simulation Lab
 
 A unified interactive project for an **Advanced Computer Architecture** course.
-It combines two previously separate simulators behind one themed launcher:
+It combines three computer-architecture laboratories behind one themed launcher:
 
 1. **Dynamic Scheduling Lab** — cycle-accurate Scoreboard and Tomasulo
 2. **Cache Replacement Lab** — set-associative cache visualization and policy comparison
+3. **Cache Coherence Lab** — directory MESI, FSDetect, and FSLite false-sharing repair
 
 The landing page and the persistent top navigation let users switch between
-both labs without running separate frontends.
+all three labs without running separate frontends.
 
 ## Features
 
@@ -27,6 +28,17 @@ both labs without running separate frontends.
 - Write-through/write-back and write-allocate/no-write-allocate modes
 - Manual, synthetic, and uploaded address traces
 - Live stepping, autoplay, benchmark charts, and sensitivity analysis
+
+### Cache coherence and false sharing
+
+- Directory-based MESI with per-core private cache copies
+- Coherence messages including GetS, GetX, Upgrade, invalidation, intervention,
+  acknowledgements, and writeback
+- Byte-level PAM/SAM access metadata inspired by Patel et al. (MICRO 2024)
+- FSDetect fetch/invalidation counters and true-sharing conflict detection
+- FSLite PRV mode with precise dirty-byte merge at the LLC
+- Same-trace MESI/FSDetect/FSLite comparison and invariant checking
+- [Model, paper correspondence, trace format, and verification notes](docs/cache-coherence-lab.md)
 
 ## Project structure
 
@@ -67,15 +79,15 @@ Open [http://localhost:5173](http://localhost:5173).
 npm test
 ```
 
-This runs the cache engine unit tests, TypeScript checks, and the production
-frontend build.
+This runs the replacement-cache and coherence-protocol tests, TypeScript
+checks for all three labs, and the production frontend build.
 
 ## فارسی
 
-این پروژه دو شبیه‌ساز درس معماری کامپیوتر پیشرفته را در یک رابط مشترک ادغام
+این پروژه سه شبیه‌ساز درس معماری کامپیوتر پیشرفته را در یک رابط مشترک ادغام
 می‌کند. پس از نصب وابستگی‌ها، با دستور `npm run dev` هم API کش و هم رابط اصلی
 اجرا می‌شوند. صفحه‌ی نخست برای انتخاب شبیه‌ساز است و از نوار بالای هر صفحه نیز
-می‌توان مستقیماً بین دو آزمایشگاه جابه‌جا شد.
+می‌توان مستقیماً بین سه آزمایشگاه جابه‌جا شد.
 
 ## Technology
 

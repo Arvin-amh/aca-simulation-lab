@@ -95,7 +95,7 @@ button {
 
 .launcher__cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.2rem;
 }
 
@@ -129,6 +129,10 @@ button {
 
 .lab-card--cache {
   --card-accent: var(--shell-amber);
+}
+
+.lab-card--coherence {
+  --card-accent: #9b8cff;
 }
 
 .lab-card::before {
@@ -184,6 +188,28 @@ button {
 .lab-card__icon--cache i {
   border: 1px solid color-mix(in srgb, var(--card-accent) 60%, transparent);
   background: color-mix(in srgb, var(--card-accent) 10%, transparent);
+}
+
+.lab-card__icon--coherence {
+  display: grid;
+  grid-template-columns: repeat(2, 22px);
+  grid-template-rows: repeat(2, 22px);
+  justify-content: space-between;
+  align-content: space-between;
+}
+
+.lab-card__icon--coherence i {
+  position: relative;
+  z-index: 1;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 70%, transparent);
+  background: color-mix(in srgb, var(--card-accent) 14%, #101820);
+  border-radius: 5px;
+}
+
+.lab-card__icon--coherence b {
+  position: absolute;
+  inset: 10px;
+  border: 1px dashed color-mix(in srgb, var(--card-accent) 55%, transparent);
 }
 
 .lab-card__body {
@@ -380,6 +406,16 @@ button {
 
   .lab-nav__home {
     display: none;
+  }
+}
+
+@media (max-width: 1050px) and (min-width: 761px) {
+  .launcher__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lab-card--coherence {
+    grid-column: 1 / -1;
   }
 }
 
