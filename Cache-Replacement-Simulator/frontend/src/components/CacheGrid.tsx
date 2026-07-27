@@ -1,8 +1,16 @@
 import type { AccessResult, CacheSetDict, Snapshot } from '../types'
+import { PlruTree } from './PlruTree'
 
 interface Props {
   snapshot: Snapshot | null
   lastResult: AccessResult | null
+}
+
+function asTreeBits(policy: Record<string, unknown> | undefined): number[] | null {
+  const raw = policy?.tree_bits
+  if (!Array.isArray(raw)) return null
+  if (!raw.every((v) => typeof v === 'number')) return null
+  return raw as number[]
 }
 
 export function CacheGrid({ snapshot, lastResult }: Props) {
@@ -15,6 +23,7 @@ export function CacheGrid({ snapshot, lastResult }: Props) {
   const highlightWay = lastResult?.way
   const isHit = lastResult?.hit
   const isMiss = lastResult?.miss
+  const isPlru = config.replacement.toLowerCase().includes('plru')
 
   // Cap displayed sets for large caches (show active set + neighbours)
   const maxShow = 16
@@ -27,6 +36,13 @@ export function CacheGrid({ snapshot, lastResult }: Props) {
   } else if (sets.length > maxShow) {
     indices = indices.slice(0, maxShow)
   }
+
+  const activeSetIndex =
+    highlightSet != null && highlightSet >= 0 && highlightSet < sets.length
+      ? highlightSet
+      : indices[0] ?? 0
+  const activeSet = sets[activeSetIndex]
+  const activeBits = asTreeBits(activeSet?.policy)
 
   return (
     <div className="cache-grid">
@@ -41,6 +57,16 @@ export function CacheGrid({ snapshot, lastResult }: Props) {
           <span className="muted">showing {indices.length} of {sets.length} sets</span>
         )}
       </header>
+
+      {isPlru && activeBits && (
+        <PlruTree
+          bits={activeBits}
+          associativity={config.associativity}
+          ways={activeSet.ways}
+          setIndex={activeSetIndex}
+          lastResult={lastResult}
+        />
+      )}
 
       <div className="sets">
         {indices.map((si) => (
@@ -77,6 +103,8 @@ function SetRow({
   miss: boolean
   victimWay: number | null
 }) {
+  const bits = asTreeBits(set.policy)
+
   return (
     <div className={`set-row ${active ? 'set-row--active' : ''}`}>
       <div className="set-row__label">
@@ -84,6 +112,11 @@ function SetRow({
         {active && (
           <span className={`pill ${hit ? 'pill--hit' : miss ? 'pill--miss' : ''}`}>
             {hit ? 'HIT' : miss ? 'MISS' : ''}
+          </span>
+        )}
+        {bits && (
+          <span className="set-plru-bits" title="Tree-PLRU direction bits">
+            {bits.map((b, i) => `N${i}=${b}`).join(' · ')}
           </span>
         )}
       </div>
@@ -109,7 +142,7 @@ function SetRow({
           )
         })}
       </div>
-      {active && set.policy && (
+      {active && set.policy && !bits && (
         <div className="policy-meta">
           <code>{JSON.stringify(set.policy)}</code>
         </div>

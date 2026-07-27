@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
 import { ModeSelector } from './components/ModeSelector';
+import { PresetSelector } from './components/PresetSelector';
 import { InstructionEditor } from './components/InstructionEditor';
 import { HardwareConfigPanel } from './components/HardwareConfigPanel';
 import { CycleControls } from './components/CycleControls';
 import { SimulationTables } from './components/SimulationTables';
 import {
   DEFAULT_HARDWARE,
-  DEFAULT_PROGRAM,
+  DEFAULT_SCHEDULING_PRESET_ID,
   runScoreboard,
   runTomasulo,
+  SCHEDULING_PRESETS,
   type CycleSnapshot,
   type HardwareConfig,
   type ProgramInstruction,
@@ -18,8 +20,13 @@ import './App.css';
 
 function App() {
   const [mode, setMode] = useState<SimMode>('scoreboard');
-  const [program, setProgram] = useState<ProgramInstruction[]>(DEFAULT_PROGRAM);
-  const [hardware, setHardware] = useState<HardwareConfig>(DEFAULT_HARDWARE);
+  const [presetId, setPresetId] = useState(DEFAULT_SCHEDULING_PRESET_ID);
+  const [program, setProgram] = useState<ProgramInstruction[]>(
+    SCHEDULING_PRESETS[0].program,
+  );
+  const [hardware, setHardware] = useState<HardwareConfig>(
+    SCHEDULING_PRESETS[0].hardware ?? DEFAULT_HARDWARE,
+  );
   const [snapshots, setSnapshots] = useState<CycleSnapshot[]>([]);
   const [cycleIndex, setCycleIndex] = useState(0);
   const [running, setRunning] = useState(false);
@@ -52,6 +59,26 @@ function App() {
     reset();
   };
 
+  const choosePreset = (nextId: string) => {
+    if (nextId === 'custom') return;
+    const preset = SCHEDULING_PRESETS.find((item) => item.id === nextId);
+    if (!preset) return;
+    setPresetId(nextId);
+    setProgram(preset.program.map((inst) => ({ ...inst })));
+    setHardware(preset.hardware ?? DEFAULT_HARDWARE);
+    reset();
+  };
+
+  const updateProgram = (next: ProgramInstruction[]) => {
+    setPresetId('custom');
+    setProgram(next);
+  };
+
+  const updateHardware = (next: HardwareConfig) => {
+    setPresetId('custom');
+    setHardware(next);
+  };
+
   return (
     <div className="scheduling-simulator">
     <div className="app">
@@ -68,14 +95,19 @@ function App() {
       <main className="layout">
         <aside className="sidebar">
           <ModeSelector mode={mode} onChange={changeMode} disabled={locked} />
+          <PresetSelector
+            presetId={presetId}
+            onChange={choosePreset}
+            disabled={locked}
+          />
           <HardwareConfigPanel
             hardware={hardware}
-            onChange={setHardware}
+            onChange={updateHardware}
             disabled={locked}
           />
           <InstructionEditor
             program={program}
-            onChange={setProgram}
+            onChange={updateProgram}
             disabled={locked}
           />
           <CycleControls

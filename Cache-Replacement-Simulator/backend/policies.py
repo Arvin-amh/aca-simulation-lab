@@ -309,9 +309,12 @@ class TreePLRUPolicy(ReplacementPolicy):
         return lo
 
     def metadata_snapshot(self) -> Dict[str, Any]:
+        victim = self.select_victim([True] * self.associativity)
         return {
             "tree_bits": list(self._bits),
             "tree_ascii": self._format_tree(),
+            "lru_victim": victim,
+            "num_nodes": len(self._bits),
         }
 
     def _format_tree(self) -> str:

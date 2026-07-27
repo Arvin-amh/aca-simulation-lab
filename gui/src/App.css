@@ -6,8 +6,8 @@
   --bg1: #161d25;
   --bg2: #1c2632;
   --line: #2a3848;
-  --text: #e8eef4;
-  --muted: #8fa3b8;
+  --text: #ffffff;
+  --muted: #e8eef4;
   --accent: #2ec4b6;
   --accent-dim: #1a8f85;
   --warn: #e9a319;
@@ -40,6 +40,15 @@ body {
     linear-gradient(180deg, #10161d 0%, #0c1116 100%);
 }
 
+.scheduling-simulator {
+  color: var(--text);
+  background:
+    radial-gradient(ellipse 80% 50% at 10% -10%, rgba(46, 196, 182, 0.12), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(90, 140, 200, 0.1), transparent 50%),
+    linear-gradient(180deg, #10161d 0%, #0c1116 100%);
+  min-height: 100%;
+}
+
 .app {
   max-width: 1440px;
   margin: 0 auto;
@@ -69,11 +78,12 @@ body {
   font-size: clamp(1.5rem, 2.5vw, 2rem);
   font-weight: 650;
   letter-spacing: -0.02em;
+  color: #ffffff;
 }
 
 .topbar-note {
   margin: 0;
-  color: var(--muted);
+  color: #ffffff;
   font-size: 0.9rem;
   max-width: 16rem;
   text-align: right;
@@ -99,6 +109,8 @@ body {
   border-radius: var(--radius);
   padding: 1rem 1.1rem;
   backdrop-filter: blur(8px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
+  color: #ffffff;
 }
 
 .panel-head {
@@ -113,6 +125,7 @@ body {
   margin: 0;
   font-size: 0.95rem;
   font-weight: 600;
+  color: #ffffff;
 }
 
 .badge {
@@ -149,7 +162,7 @@ body {
 
 .mode-btn.active {
   border-color: var(--accent);
-  background: linear-gradient(160deg, rgba(46, 196, 182, 0.16), rgba(46, 196, 182, 0.04));
+  background: linear-gradient(160deg, rgba(46, 196, 182, 0.18), rgba(46, 196, 182, 0.08));
   box-shadow: inset 0 0 0 1px rgba(46, 196, 182, 0.2);
 }
 
@@ -167,7 +180,7 @@ body {
 .mode-sub {
   display: block;
   font-size: 0.72rem;
-  color: var(--muted);
+  color: #ffffff;
   line-height: 1.35;
 }
 
@@ -200,7 +213,7 @@ body {
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.68rem;
-  color: var(--muted);
+  color: #ffffff;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -216,6 +229,10 @@ select {
   border-radius: 6px;
   padding: 0.4rem 0.45rem;
   width: 100%;
+}
+
+input::placeholder {
+  color: #8fa3b8;
 }
 
 input:focus,
@@ -282,7 +299,7 @@ select:focus {
   gap: 0.4rem;
   margin-top: 0.9rem;
   font-size: 0.75rem;
-  color: var(--muted);
+  color: #ffffff;
 }
 
 .cycle-slider input[type='range'] {
@@ -311,24 +328,39 @@ select:focus {
   white-space: nowrap;
 }
 
+.data-table td {
+  color: #ffffff;
+}
+
 .data-table th {
-  color: var(--muted);
+  color: #ffffff;
   font-weight: 500;
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
+.data-table tbody tr {
+  color: #ffffff;
+}
+
 .data-table tbody tr.row-issue {
   background: var(--issue);
+  color: #f8fcff;
 }
 
 .data-table tbody tr.row-active {
   background: var(--active);
+  color: #f8fcff;
 }
 
 .data-table tbody tr.row-busy {
   background: var(--busy);
+  color: #f8fcff;
+}
+
+.data-table tbody tr:hover {
+  background: rgba(90, 140, 200, 0.12);
 }
 
 .editor-table input,
@@ -338,7 +370,7 @@ select:focus {
 
 .hint {
   margin: 0.75rem 0 0;
-  color: var(--muted);
+  color: #ffffff;
   font-size: 0.78rem;
   line-height: 1.45;
 }
@@ -348,11 +380,23 @@ select:focus {
   color: var(--accent);
 }
 
+.preset-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: #ffffff;
+}
+
+.preset-description {
+  margin-top: 0;
+}
+
 .empty-state {
   min-height: 220px;
   display: grid;
   place-items: center;
-  color: var(--muted);
+  color: #ffffff;
 }
 
 .reg-chips {
@@ -371,6 +415,7 @@ select:focus {
   padding: 0.4rem 0.65rem;
   font-family: var(--font-mono);
   font-size: 0.8rem;
+  color: #ffffff;
 }
 
 .reg-name {
@@ -379,7 +424,7 @@ select:focus {
 }
 
 .reg-val {
-  color: var(--text);
+  color: #ffffff;
 }
 
 .cdb-panel .cdb-hot {
@@ -390,7 +435,7 @@ select:focus {
 
 .cdb-panel .cdb-idle {
   margin: 0;
-  color: var(--muted);
+  color: #ffffff;
   font-size: 0.9rem;
 }
 

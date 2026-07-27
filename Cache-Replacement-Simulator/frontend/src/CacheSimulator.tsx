@@ -22,6 +22,7 @@ import type {
   Snapshot,
   Stats,
 } from './types'
+import { CACHE_PRESETS, DEFAULT_CACHE_PRESET_ID } from './presets'
 import './App.css'
 
 type Mode = 'live' | 'benchmark'
@@ -56,8 +57,8 @@ export default function CacheSimulator() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [lastResult, setLastResult] = useState<AccessResult | null>(null)
   const [manualAddr, setManualAddr] = useState('0x1000')
-  const [manualKind, setManualKind] = useState('R')
   const [pattern, setPattern] = useState('loop')
+  const [presetId, setPresetId] = useState(DEFAULT_CACHE_PRESET_ID)
   const [traceCount, setTraceCount] = useState(0)
   const [cursor, setCursor] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -107,8 +108,70 @@ export default function CacheSimulator() {
     [cfg, sessionId],
   )
 
+  const traceAddressesFromSource = (source: string) =>
+    source
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#') && !line.startsWith('//'))
+      .map((line) => line.split(/\s+/)[0])
+
+  const choosePreset = useCallback(
+    async (id: string, sid?: string) => {
+      if (id === 'custom') return
+      const preset = CACHE_PRESETS.find((item) => item.id === id)
+      if (!preset) return
+
+      const activeSid = sid ?? sessionId
+      if (!activeSid) return
+
+      setBusy(true)
+      setError(null)
+      try {
+        setPresetId(id)
+        let nextSessionId = activeSid
+
+        if (preset.config) {
+          const nextCfg = { ...DEFAULT_CFG, ...preset.config }
+          setCfg(nextCfg)
+          const res = await createSession(nextCfg, activeSid)
+          nextSessionId = res.session_id
+          setSessionId(res.session_id)
+          setSnapshot(res.snapshot)
+          setStats(res.snapshot.stats)
+          setLastResult(null)
+          setCursor(0)
+        }
+
+        const loaded = await loadTraceText(nextSessionId, preset.source)
+        setTraceCount(loaded.count)
+        setCursor(0)
+        setLastResult(null)
+        setTraceAddresses(traceAddressesFromSource(preset.source))
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e))
+      } finally {
+        setBusy(false)
+      }
+    },
+    [sessionId],
+  )
+
   useEffect(() => {
-    void applyCfg()
+    void (async () => {
+      setBusy(true)
+      setError(null)
+      try {
+        const res = await createSession(DEFAULT_CFG, null)
+        setSessionId(res.session_id)
+        setSnapshot(res.snapshot)
+        setStats(res.snapshot.stats)
+        await choosePreset(DEFAULT_CACHE_PRESET_ID, res.session_id)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e))
+      } finally {
+        setBusy(false)
+      }
+    })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -117,6 +180,7 @@ export default function CacheSimulator() {
     setBusy(true)
     setError(null)
     try {
+      setPresetId('custom')
       const params =
         pattern === 'sequential'
           ? { length: 512, step: 4 }
@@ -145,6 +209,7 @@ export default function CacheSimulator() {
     setError(null)
     try {
       const text = await file.text()
+      setPresetId('custom')
       const res = await loadTraceText(sessionId, text)
       setTraceCount(res.count)
       setCursor(0)
@@ -166,7 +231,7 @@ export default function CacheSimulator() {
     setBusy(true)
     setError(null)
     try {
-      const res = await stepManual(sessionId, manualAddr, manualKind)
+      const res = await stepManual(sessionId, manualAddr, 'R')
       setLastResult(res.result)
       setSnapshot(res.snapshot)
       setStats(res.stats)
@@ -417,41 +482,30 @@ export default function CacheSimulator() {
               </select>
             </label>
           )}
-          <label>
-            Write policy
-            <select
-              value={cfg.writePolicy}
-              onChange={(e) =>
-                setCfg({
-                  ...cfg,
-                  writePolicy: e.target.value as SimulatorConfig['writePolicy'],
-                })
-              }
-            >
-              <option value="write_back">Write-Back</option>
-              <option value="write_through">Write-Through</option>
-            </select>
-          </label>
-          <label>
-            On write miss
-            <select
-              value={cfg.writeAllocate}
-              onChange={(e) =>
-                setCfg({
-                  ...cfg,
-                  writeAllocate: e.target.value as SimulatorConfig['writeAllocate'],
-                })
-              }
-            >
-              <option value="write_allocate">Write-Allocate</option>
-              <option value="no_write_allocate">No-Write-Allocate</option>
-            </select>
-          </label>
           <button className="btn btn--primary" disabled={busy} onClick={() => void applyCfg()}>
             Apply & Reset Cache
           </button>
 
           <h2>Trace Source</h2>
+          <label>
+            Test case
+            <select
+              value={presetId}
+              disabled={busy}
+              onChange={(e) => void choosePreset(e.target.value)}
+            >
+              {CACHE_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}
+                </option>
+              ))}
+              {presetId === 'custom' && <option value="custom">Custom trace</option>}
+            </select>
+          </label>
+          <p className="muted preset-description">
+            {CACHE_PRESETS.find((preset) => preset.id === presetId)?.description ??
+              'Custom trace loaded from upload or synthetic generator.'}
+          </p>
           <label>
             Synthetic pattern
             <select value={pattern} onChange={(e) => setPattern(e.target.value)}>
@@ -495,13 +549,6 @@ export default function CacheSimulator() {
                       if (e.key === 'Enter') void onStepManual()
                     }}
                   />
-                  <select
-                    value={manualKind}
-                    onChange={(e) => setManualKind(e.target.value)}
-                  >
-                    <option value="R">Read</option>
-                    <option value="W">Write</option>
-                  </select>
                   <button className="btn btn--primary" disabled={busy} onClick={() => void onStepManual()}>
                     Step Address
                   </button>
