@@ -46,6 +46,15 @@ function toInstruction(p: ProgramInstruction): Instruction {
   return new Instruction(p.label, p.op, p.dest, p.src1, p.src2);
 }
 
+/** Qj/Qk use the tag "Ready" when the operand is available; null means unused. */
+function qReady(): string {
+  return 'Ready';
+}
+
+function isOperandReady(q: string | null): boolean {
+  return q === null || q === 'Ready';
+}
+
 export class TomasuloSimulator {
   clock = 0;
   latencies: Record<FuType, number>;
@@ -135,11 +144,11 @@ export class TomasuloSimulator {
         if (rs.busy) {
           if (rs.Qj === cdbBroadcastTag) {
             rs.Vj = `Val(${cdbBroadcastTag})`;
-            rs.Qj = null;
+            rs.Qj = qReady();
           }
           if (rs.Qk === cdbBroadcastTag) {
             rs.Vk = `Val(${cdbBroadcastTag})`;
-            rs.Qk = null;
+            rs.Qk = qReady();
           }
         }
       }
@@ -158,7 +167,7 @@ export class TomasuloSimulator {
         rs.currentInstruction.issue !== null &&
         rs.currentInstruction.writeBack === null
       ) {
-        if (rs.Qj === null && rs.Qk === null) {
+        if (isOperandReady(rs.Qj) && isOperandReady(rs.Qk)) {
           if (rs.currentInstruction.executeStart === null) {
             if (rs.currentInstruction.issue < this.clock) {
               rs.currentInstruction.executeStart = this.clock;
@@ -198,7 +207,7 @@ export class TomasuloSimulator {
         if (inst.src1) {
           if (inst.src1.includes('(')) {
             targetRs.Vj = `Reg(${inst.src1})`;
-            targetRs.Qj = null;
+            targetRs.Qj = qReady();
           } else if (
             inst.src1 in this.registerTags &&
             this.registerTags[inst.src1] !== null
@@ -207,17 +216,17 @@ export class TomasuloSimulator {
             targetRs.Vj = null;
           } else {
             targetRs.Vj = `Reg(${inst.src1})`;
-            targetRs.Qj = null;
+            targetRs.Qj = qReady();
           }
         } else {
-          targetRs.Vj = 'Ready';
+          targetRs.Vj = null;
           targetRs.Qj = null;
         }
 
         if (inst.src2) {
           if (inst.src2.includes('(')) {
             targetRs.Vk = `Reg(${inst.src2})`;
-            targetRs.Qk = null;
+            targetRs.Qk = qReady();
           } else if (
             inst.src2 in this.registerTags &&
             this.registerTags[inst.src2] !== null
@@ -226,10 +235,10 @@ export class TomasuloSimulator {
             targetRs.Vk = null;
           } else {
             targetRs.Vk = `Reg(${inst.src2})`;
-            targetRs.Qk = null;
+            targetRs.Qk = qReady();
           }
         } else {
-          targetRs.Vk = 'Ready';
+          targetRs.Vk = null;
           targetRs.Qk = null;
         }
 
