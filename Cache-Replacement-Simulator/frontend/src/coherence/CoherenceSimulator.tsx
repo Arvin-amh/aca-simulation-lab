@@ -32,8 +32,9 @@ const PROTOCOLS: {
 
 export default function CoherenceSimulator() {
   const [config, setConfig] = useState(DEFAULT_CONFIG)
-  const [presetId, setPresetId] = useState('false-sharing')
+  const [presetId, setPresetId] = useState('custom')
   const [source, setSource] = useState(TRACE_PRESETS[0].source)
+  const [customFileName, setCustomFileName] = useState<string | null>(null)
   const [snapshotIndex, setSnapshotIndex] = useState(0)
   const [autoPlay, setAutoPlay] = useState(false)
   const [selectedLine, setSelectedLine] = useState<number | null>(null)
@@ -100,10 +101,35 @@ export default function CoherenceSimulator() {
   }, [autoPlay, run])
 
   const choosePreset = (id: string) => {
+    if (id === 'custom') {
+      setPresetId('custom')
+      return
+    }
     const preset = TRACE_PRESETS.find((item) => item.id === id)
     if (!preset) return
     setPresetId(id)
+    setCustomFileName(null)
     setSource(preset.source)
+    setConfig((current) => ({
+      ...current,
+      cores: preset.cores ?? current.cores,
+      lineSize: preset.lineSize ?? current.lineSize,
+      threshold: preset.threshold ?? current.threshold,
+      protocol: preset.protocol ?? current.protocol,
+    }))
+  }
+
+  const loadTraceFile = async (file: File) => {
+    if (!file.name.toLowerCase().endsWith('.trace')) return
+    try {
+      const text = await file.text()
+      setPresetId('custom')
+      setCustomFileName(file.name)
+      setSource(text)
+    } catch {
+      setCustomFileName(null)
+      setSource('')
+    }
   }
 
   const updateConfig = <K extends keyof CoherenceConfig>(key: K, value: CoherenceConfig[K]) => {
@@ -200,14 +226,36 @@ export default function CoherenceSimulator() {
             <label className="coh-field">
               Scenario
               <select value={presetId} onChange={(event) => choosePreset(event.target.value)}>
+                <option value="custom">Custom .trace file</option>
                 {TRACE_PRESETS.map((preset) => (
                   <option key={preset.id} value={preset.id}>{preset.name}</option>
                 ))}
               </select>
             </label>
             <p className="coh-preset-description">
-              {TRACE_PRESETS.find((preset) => preset.id === presetId)?.description}
+              {presetId === 'custom'
+                ? customFileName
+                  ? `Loaded ${customFileName}. Edit the trace below or choose another file.`
+                  : 'Upload a .trace file to run your own memory-access workload.'
+                : TRACE_PRESETS.find((preset) => preset.id === presetId)?.description}
             </p>
+            {presetId === 'custom' && (
+              <div className="coh-upload-row">
+                <label className="coh-upload-button">
+                  Choose .trace file
+                  <input
+                    type="file"
+                    accept=".trace,text/plain"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0]
+                      if (file) void loadTraceFile(file)
+                      event.currentTarget.value = ''
+                    }}
+                  />
+                </label>
+                <span className="coh-upload-hint">UTF-8 text</span>
+              </div>
+            )}
             <label className="coh-field">
               Trace editor
               <textarea
@@ -327,7 +375,10 @@ export default function CoherenceSimulator() {
               <li><b>PAM</b><span>Per-core read/write byte vectors</span></li>
               <li><b>SAM</b><span>Shared readers/writers per byte</span></li>
               <li><b>FC / IC</b><span>Fetch and invalidation/intervention counters</span></li>
-              <li><b>TS / HC</b><span>True-sharing flag and hysteresis counter</span></li>
+              <li>
+                <b>TS / HC</b>
+                <span>Conflict flag; HC rises on conflict, falls after a clean hot window, and PRV requires HC=0</span>
+              </li>
               <li><b>PRV</b><span>FSLite private copies with precise dirty-byte merge</span></li>
             </ul>
             <p className="coh-note">
@@ -384,7 +435,12 @@ function DirectoryPanel({ line, threshold }: { line: DirectoryLineView; threshol
           <span className={`coh-chip ${line.trueSharing ? 'coh-chip--danger' : ''}`}>
             TS {line.trueSharing ? '1' : '0'}
           </span>
-          <span className="coh-chip">HC {line.hysteresis}</span>
+          <span
+            className="coh-chip"
+            title="2-bit hysteresis: +1 on a new true-sharing conflict, −1 after a conflict-free FC/IC threshold window; PRV requires HC=0."
+          >
+            HC {line.hysteresis}
+          </span>
         </div>
         <Counter label="Fetch counter · FC" value={line.fetchCount} threshold={threshold} />
         <Counter label="Invalidation counter · IC" value={line.invalidationCount} threshold={threshold} />

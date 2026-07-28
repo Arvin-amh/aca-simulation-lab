@@ -231,6 +231,46 @@ textarea:focus {
   line-height: 1.5;
 }
 
+.coh-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.75rem;
+}
+
+.coh-upload-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.48rem 0.65rem;
+  color: var(--coh-text);
+  background: rgba(45, 212, 191, 0.1);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 0.68rem;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.coh-upload-button:hover {
+  background: rgba(45, 212, 191, 0.18);
+  border-color: var(--coh-teal);
+}
+
+.coh-upload-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.coh-upload-hint {
+  color: var(--coh-muted);
+  font-size: 0.62rem;
+}
+
 .coh-syntax {
   display: block;
   padding: 0.45rem 0.55rem;
