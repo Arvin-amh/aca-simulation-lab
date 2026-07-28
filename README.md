@@ -38,6 +38,7 @@ all three labs without running separate frontends.
 - FSDetect fetch/invalidation counters and true-sharing conflict detection
 - FSLite PRV mode with precise dirty-byte merge at the LLC
 - Same-trace MESI/FSDetect/FSLite comparison and invariant checking
+- [توضیح ساده و مرحله‌به‌مرحله‌ی FSDetect، FSLite و شبیه‌ساز](docs/fsdetect-fslite-simple-fa.md)
 - [Model, paper correspondence, trace format, and verification notes](docs/cache-coherence-lab.md)
 
 ## Project structure
