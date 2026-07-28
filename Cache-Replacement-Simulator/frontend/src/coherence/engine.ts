@@ -131,9 +131,11 @@ export class CoherenceMachine {
       result = this.processMesiAccess(line, access, offset)
     }
 
-    this.recordMetadata(line, access.core, access.kind, offset, access.size)
-    const decision = this.updateClassification(line)
-    if (decision) result.explanation += ` ${decision}`
+    if (this.config.protocol !== 'mesi') {
+      this.recordMetadata(line, access.core, access.kind, offset, access.size)
+      const decision = this.updateClassification(line)
+      if (decision) result.explanation += ` ${decision}`
+    }
 
     this.metrics.estimatedCycles += result.hit ? 1 : this.estimateCurrentStepCycles()
     const title = `${access.kind === 'R' ? 'Read' : 'Write'} · Core ${access.core} · ${hex(access.address)}`
@@ -532,7 +534,9 @@ export class CoherenceMachine {
   }
 
   private fetch(line: DirectoryLine, _request: 'GetS' | 'GetX' | 'Upgrade'): void {
-    line.fetchCount = Math.min(COUNTER_MAX, line.fetchCount + 1)
+    if (this.config.protocol !== 'mesi') {
+      line.fetchCount = Math.min(COUNTER_MAX, line.fetchCount + 1)
+    }
     this.metrics.fetchRequests += 1
   }
 
@@ -545,7 +549,7 @@ export class CoherenceMachine {
     // A read miss from an M owner uses Fwd_GetS: the owner downgrades to S
     // and supplies data, but its copy is not invalidated. Count IC only for
     // an exclusive request that actually requires invalidation/ownership loss.
-    if (type === 'Fwd_GetX') {
+    if (this.config.protocol !== 'mesi' && type === 'Fwd_GetX') {
       line.invalidationCount = Math.min(COUNTER_MAX, line.invalidationCount + 1)
     }
     this.metrics.interventions += 1
@@ -560,7 +564,9 @@ export class CoherenceMachine {
     copy.dirtyMask.fill(false)
     line.sharers.delete(core)
     if (line.owner === core) line.owner = null
-    line.invalidationCount = Math.min(COUNTER_MAX, line.invalidationCount + 1)
+    if (this.config.protocol !== 'mesi') {
+      line.invalidationCount = Math.min(COUNTER_MAX, line.invalidationCount + 1)
+    }
     this.metrics.invalidations += 1
     this.send('Directory', `Core ${core}`, 'Invalidate', reason, 'invalidation')
     this.send(`Core ${core}`, 'Directory', 'InvAck', 'copy invalidated', 'invalidation')

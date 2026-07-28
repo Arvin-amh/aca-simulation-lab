@@ -208,6 +208,7 @@ export default function CoherenceSimulator() {
                 <select
                   value={config.threshold}
                   onChange={(event) => updateConfig('threshold', Number(event.target.value))}
+                  disabled={config.protocol === 'mesi'}
                 >
                   {[2, 4, 8, 16, 32].map((value) => (
                     <option key={value} value={value}>τP = {value}</option>
@@ -216,8 +217,9 @@ export default function CoherenceSimulator() {
               </label>
             </div>
             <p className="coh-note">
-              Paper default: 8 cores, 64-byte lines, τP=16. Smaller thresholds are
-              useful for short teaching traces.
+              {config.protocol === 'mesi'
+                ? 'Baseline MESI does not allocate FC, IC, TS, HC, PAM, or SAM detector metadata.'
+                : 'Paper default: 8 cores, 64-byte lines, τP=16. Smaller thresholds are useful for short teaching traces.'}
             </p>
           </section>
 
@@ -333,7 +335,11 @@ export default function CoherenceSimulator() {
               <p>{snapshot?.explanation ?? 'Fix the trace to begin simulation.'}</p>
             </div>
             {activeLine && (
-              <SharingBadge classification={activeLine.classification} privateMode={activeLine.privateMode} />
+              <SharingBadge
+                classification={activeLine.classification}
+                privateMode={activeLine.privateMode}
+                protocol={config.protocol}
+              />
             )}
           </section>
 
@@ -354,9 +360,13 @@ export default function CoherenceSimulator() {
 
           {activeLine ? (
             <>
-              <DirectoryPanel line={activeLine} threshold={config.threshold} />
+              <DirectoryPanel
+                line={activeLine}
+                threshold={config.threshold}
+                protocol={config.protocol}
+              />
               <CacheCopies line={activeLine} lineSize={config.lineSize} />
-              <MetadataPanel line={activeLine} />
+              <MetadataPanel line={activeLine} protocol={config.protocol} />
               <MessageTimeline messages={snapshot?.messages ?? []} />
             </>
           ) : (
@@ -367,7 +377,7 @@ export default function CoherenceSimulator() {
         </main>
 
         <aside className="coh-stack">
-          <MetricsPanel snapshot={snapshot} />
+          <MetricsPanel snapshot={snapshot} protocol={config.protocol} />
           <ComparisonPanel rows={comparisons} />
           <section className="coh-panel">
             <PanelTitle number="P" title="Paper correspondence" />
@@ -404,9 +414,11 @@ function PanelTitle({ number, title }: { number: string; title: string }) {
 function SharingBadge({
   classification,
   privateMode,
+  protocol,
 }: {
   classification: SharingClass
   privateMode: boolean
+  protocol: ProtocolMode
 }) {
   const labels: Record<SharingClass, string> = {
     none: 'No contention',
@@ -417,33 +429,58 @@ function SharingBadge({
   return (
     <span className={`coh-sharing coh-sharing--${classification}`}>
       <i aria-hidden />
-      {privateMode ? 'FSLite · PRV active' : labels[classification]}
+      {protocol === 'mesi'
+        ? 'MESI baseline'
+        : privateMode
+          ? 'FSLite · PRV active'
+          : labels[classification]}
     </span>
   )
 }
 
-function DirectoryPanel({ line, threshold }: { line: DirectoryLineView; threshold: number }) {
+function DirectoryPanel({
+  line,
+  threshold,
+  protocol,
+}: {
+  line: DirectoryLineView
+  threshold: number
+  protocol: ProtocolMode
+}) {
+  const detectorEnabled = protocol !== 'mesi'
   return (
     <section className="coh-panel">
       <PanelTitle number="D" title={`Directory · ${line.lineAddressHex}`} />
-      <div className="coh-directory">
+      <div className={detectorEnabled ? 'coh-directory' : 'coh-directory coh-directory--mesi'}>
         <div className="coh-directory__identity">
           <span className="coh-chip">Owner {line.owner === null ? '—' : `C${line.owner}`}</span>
           <span className="coh-chip">
             Sharers {line.sharers.length ? line.sharers.map((core) => `C${core}`).join(', ') : '—'}
           </span>
-          <span className={`coh-chip ${line.trueSharing ? 'coh-chip--danger' : ''}`}>
-            TS {line.trueSharing ? '1' : '0'}
-          </span>
-          <span
-            className="coh-chip"
-            title="2-bit hysteresis: +1 on a new true-sharing conflict, −1 after a conflict-free FC/IC threshold window; PRV requires HC=0."
-          >
-            HC {line.hysteresis}
-          </span>
+          {detectorEnabled && (
+            <>
+              <span className={`coh-chip ${line.trueSharing ? 'coh-chip--danger' : ''}`}>
+                TS {line.trueSharing ? '1' : '0'}
+              </span>
+              <span
+                className="coh-chip"
+                title="2-bit hysteresis: +1 on a new true-sharing conflict, −1 after a conflict-free FC/IC threshold window; PRV requires HC=0."
+              >
+                HC {line.hysteresis}
+              </span>
+            </>
+          )}
         </div>
-        <Counter label="Fetch counter · FC" value={line.fetchCount} threshold={threshold} />
-        <Counter label="Invalidation counter · IC" value={line.invalidationCount} threshold={threshold} />
+        {detectorEnabled ? (
+          <>
+            <Counter label="Fetch counter · FC" value={line.fetchCount} threshold={threshold} />
+            <Counter label="Invalidation counter · IC" value={line.invalidationCount} threshold={threshold} />
+          </>
+        ) : (
+          <p className="coh-note">
+            MESI tracks only line ownership and sharers. False-sharing detector counters are not present.
+          </p>
+        )}
       </div>
     </section>
   )
@@ -462,7 +499,7 @@ function Counter({ label, value, threshold }: { label: string; value: number; th
 function CacheCopies({ line, lineSize }: { line: DirectoryLineView; lineSize: number }) {
   return (
     <section className="coh-panel">
-      <PanelTitle number="L1" title="Private cache copies" />
+      <PanelTitle number="L1" title="L1 cache copies" />
       <div className="coh-cache-list">
         {line.caches.map((copy) => (
           <article key={copy.core} className={`coh-cache coh-cache--${copy.state.toLowerCase()}`}>
@@ -510,7 +547,18 @@ function ByteStrip({ copy, lineSize }: { copy: CacheCopyView; lineSize: number }
   )
 }
 
-function MetadataPanel({ line }: { line: DirectoryLineView }) {
+function MetadataPanel({ line, protocol }: { line: DirectoryLineView; protocol: ProtocolMode }) {
+  if (protocol === 'mesi') {
+    return (
+      <section className="coh-panel">
+        <PanelTitle number="MD" title="Detector metadata" />
+        <p className="coh-note">
+          Not collected in baseline MESI. PAM and SAM belong to FSDetect and FSLite.
+        </p>
+      </section>
+    )
+  }
+
   const metadataStyle = {
     '--metadata-columns': line.bytes.length,
   } as CSSProperties
@@ -547,7 +595,7 @@ function MetadataPanel({ line }: { line: DirectoryLineView }) {
 function MessageTimeline({ messages }: { messages: ReturnType<typeof runSimulation>['snapshots'][number]['messages'] }) {
   return (
     <section className="coh-panel">
-      <PanelTitle number="BUS" title="Coherence message timeline" />
+      <PanelTitle number="EVT" title="Protocol event timeline" />
       {messages.length ? (
         <ol className="coh-messages">
           {messages.map((message, index) => (
@@ -555,7 +603,11 @@ function MessageTimeline({ messages }: { messages: ReturnType<typeof runSimulati
               <span>{index + 1}</span>
               <div>
                 <b>{message.type}</b>
-                <small>{message.from} → {message.to}</small>
+                <small>
+                  {message.category === 'local'
+                    ? 'Local L1 event · no bus traffic'
+                    : `${message.from} → ${message.to}`}
+                </small>
               </div>
               <p>{message.detail}</p>
             </li>
@@ -568,19 +620,27 @@ function MessageTimeline({ messages }: { messages: ReturnType<typeof runSimulati
   )
 }
 
-function MetricsPanel({ snapshot }: { snapshot: ReturnType<typeof runSimulation>['snapshots'][number] | null }) {
+function MetricsPanel({
+  snapshot,
+  protocol,
+}: {
+  snapshot: ReturnType<typeof runSimulation>['snapshots'][number] | null
+  protocol: ProtocolMode
+}) {
   const metrics = snapshot?.metrics
   const hitRate = metrics?.accesses ? (metrics.hits / metrics.accesses) * 100 : 0
-  const rows = [
+  const rows: Array<[string, string | number]> = [
     ['Hit rate', `${hitRate.toFixed(1)}%`],
     ['L1 misses', metrics?.misses ?? 0],
     ['Invalidations', metrics?.invalidations ?? 0],
     ['Interventions', metrics?.interventions ?? 0],
     ['Coherence msgs', metrics?.coherenceMessages ?? 0],
-    ['Metadata msgs', metrics?.metadataMessages ?? 0],
-    ['Privatizations', metrics?.privatizations ?? 0],
-    ['Est. cycles', metrics?.estimatedCycles ?? 0],
   ]
+  if (protocol !== 'mesi') {
+    rows.push(['Metadata msgs', metrics?.metadataMessages ?? 0])
+    rows.push(['Privatizations', metrics?.privatizations ?? 0])
+  }
+  rows.push(['Est. cycles', metrics?.estimatedCycles ?? 0])
   return (
     <section className="coh-panel">
       <PanelTitle number="Σ" title="Running metrics" />

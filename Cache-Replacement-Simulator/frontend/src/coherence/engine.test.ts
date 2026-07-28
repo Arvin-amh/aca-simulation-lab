@@ -44,6 +44,33 @@ test('a read miss downgrades M to S without an invalidation', () => {
   assert.deepEqual(line.caches.map((copy) => copy.state), ['S', 'S', 'I', 'I'])
 })
 
+test('baseline MESI emits coherence traffic without FSDetect metadata or counters', () => {
+  const trace = [
+    access(0, 0, 'W', 0x1200, 1),
+    access(1, 1, 'W', 0x1204, 2),
+    access(2, 0, 'W', 0x1200, 3),
+    access(3, 1, 'R', 0x1200),
+  ]
+  const run = runSimulation({ ...base, protocol: 'mesi' }, trace)
+  const final = run.snapshots.at(-1)!
+  const line = final.lines[0]
+
+  assert.ok(final.metrics.coherenceMessages > 0)
+  assert.equal(final.metrics.metadataMessages, 0)
+  assert.equal(final.metrics.falseSharingLines, 0)
+  assert.equal(final.metrics.trueSharingConflicts, 0)
+  assert.equal(line.fetchCount, 0)
+  assert.equal(line.invalidationCount, 0)
+  assert.equal(line.trueSharing, false)
+  assert.equal(line.hysteresis, 0)
+  assert.equal(
+    run.snapshots.some((snapshot) =>
+      snapshot.messages.some((message) => ['TS_SET', 'RESET_MD', 'FS_DETECTED'].includes(message.type))),
+    false,
+  )
+  assert.deepEqual(final.invariantErrors, [])
+})
+
 test('FSDetect identifies repeated disjoint-byte contention', () => {
   const trace: MemoryAccess[] = []
   for (let i = 0; i < 6; i += 1) {

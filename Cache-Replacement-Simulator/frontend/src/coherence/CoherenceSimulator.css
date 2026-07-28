@@ -415,6 +415,10 @@ textarea:focus {
   align-items: center;
 }
 
+.coh-directory--mesi {
+  grid-template-columns: minmax(200px, 0.8fr) 2fr;
+}
+
 .coh-directory__identity {
   display: flex;
   flex-wrap: wrap;
