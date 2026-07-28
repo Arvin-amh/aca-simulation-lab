@@ -63,6 +63,9 @@ const emptyMetrics = (): SimulationMetrics => ({
 const copyMetrics = (metrics: SimulationMetrics): SimulationMetrics => ({ ...metrics })
 
 const emptyMask = (lineSize: number): boolean[] => Array.from({ length: lineSize }, () => false)
+const HC_MAX = 3
+const TS_RESET_THRESHOLD = 16
+const COUNTER_MAX = 127
 
 const makeCopy = (lineSize: number, data: number[]): CacheCopy => ({
   state: 'I',
@@ -117,9 +120,7 @@ export class CoherenceMachine {
     const line = this.getLine(lineAddress)
 
     if (line.privateMode && this.hasTrueSharingConflict(line, access.core, access.kind, offset, access.size)) {
-      line.trueSharing = true
-      line.hysteresis = Math.min(3, line.hysteresis + 1)
-      this.metrics.trueSharingConflicts += 1
+      this.markTrueSharing(line, 'a PRV access overlapped metadata from another core')
       this.endPrivatization(line, 'overlapping read/write bytes revealed true sharing')
     }
 
@@ -131,19 +132,8 @@ export class CoherenceMachine {
     }
 
     this.recordMetadata(line, access.core, access.kind, offset, access.size)
-    this.updateClassification(line)
-
-    if (
-      this.config.protocol === 'fslite'
-      && line.detectedFalseSharing
-      && !line.trueSharing
-      && !line.privateMode
-      && line.hysteresis === 0
-    ) {
-      this.beginPrivatization(line)
-      result.explanation +=
-        ' FSLite entered PRV mode because FC and IC crossed the threshold without a byte-level conflict.'
-    }
+    const decision = this.updateClassification(line)
+    if (decision) result.explanation += ` ${decision}`
 
     this.metrics.estimatedCycles += result.hit ? 1 : this.estimateCurrentStepCycles()
     const title = `${access.kind === 'R' ? 'Read' : 'Write'} · Core ${access.core} · ${hex(access.address)}`
@@ -386,18 +376,59 @@ export class CoherenceMachine {
     line.privateMode = false
     line.owner = null
     line.sharers.clear()
-    line.fetchCount = 0
-    line.invalidationCount = 0
+    this.resetDetectionWindow(line)
     this.metrics.privatizationEnds += 1
     this.send('Directory', 'All cores', 'PRV_END', reason, 'metadata')
   }
 
-  private updateClassification(line: DirectoryLine): void {
-    if (line.trueSharing) return
+  private updateClassification(line: DirectoryLine): string | null {
     const contended = line.fetchCount > 1 || line.invalidationCount > 0
-    const detected =
+    const crossedPrivatizationThreshold =
       line.fetchCount >= this.config.threshold && line.invalidationCount >= this.config.threshold
-    if (detected && !line.detectedFalseSharing) {
+
+    // Section VI of the paper periodically clears stale TS/SAM history so an
+    // initialization or an old true-sharing phase cannot poison the line forever.
+    const crossedMetadataResetThreshold =
+      (line.fetchCount >= TS_RESET_THRESHOLD && line.invalidationCount >= TS_RESET_THRESHOLD)
+      || line.fetchCount >= COUNTER_MAX
+    if (line.trueSharing && crossedMetadataResetThreshold) {
+      this.send(
+        'Directory',
+        'SAM',
+        'RESET_MD',
+        `stale TS window retired at FC=${line.fetchCount}, IC=${line.invalidationCount}`,
+        'metadata',
+      )
+      this.resetDetectionWindow(line)
+      return 'The stale true-sharing metadata window was reset so a new phase can be observed.'
+    }
+
+    if (!crossedPrivatizationThreshold) {
+      if (contended && this.config.protocol !== 'mesi') {
+        this.send(
+          'Directory',
+          'FS detector',
+          'Observe',
+          `FC=${line.fetchCount}, IC=${line.invalidationCount}`,
+          'metadata',
+        )
+      }
+      return null
+    }
+
+    if (line.trueSharing) {
+      this.send(
+        'Directory',
+        'SAM',
+        'RESET_MD',
+        `threshold reached with TS=1; HC=${line.hysteresis}`,
+        'metadata',
+      )
+      this.resetDetectionWindow(line)
+      return 'The threshold was reached with TS=1, so FSLite reset the observation window instead of privatizing.'
+    }
+
+    if (!line.detectedFalseSharing) {
       line.detectedFalseSharing = true
       this.metrics.falseSharingLines += 1
       this.send(
@@ -407,15 +438,36 @@ export class CoherenceMachine {
         `FC=${line.fetchCount}, IC=${line.invalidationCount}, TS=0`,
         'metadata',
       )
-    } else if (contended && this.config.protocol !== 'mesi') {
+    }
+
+    if (this.config.protocol === 'fslite' && !line.privateMode) {
+      if (line.hysteresis > 0) {
+        line.hysteresis -= 1
+        const nextHysteresis = line.hysteresis
+        this.send(
+          'Directory',
+          'HC',
+          'HC_DEC',
+          `another conflict-free hot window lowered HC to ${nextHysteresis}`,
+          'metadata',
+        )
+        this.resetDetectionWindow(line)
+        return `FC and IC crossed the threshold without a conflict, but HC delayed PRV and decreased to ${nextHysteresis}.`
+      }
+      this.beginPrivatization(line)
+      return 'FSLite entered PRV mode because FC and IC crossed the threshold with TS=0 and HC=0.'
+    }
+
+    if (this.config.protocol === 'fsdetect') {
       this.send(
         'Directory',
         'FS detector',
-        'Observe',
-        `FC=${line.fetchCount}, IC=${line.invalidationCount}`,
+        'Report',
+        `false sharing retained for observation at FC=${line.fetchCount}, IC=${line.invalidationCount}`,
         'metadata',
       )
     }
+    return null
   }
 
   private hasTrueSharingConflict(
@@ -446,8 +498,9 @@ export class CoherenceMachine {
     size: number,
   ): void {
     const conflict = this.hasTrueSharingConflict(line, core, kind, offset, size)
-    if (conflict && !line.trueSharing) this.metrics.trueSharingConflicts += 1
-    if (conflict) line.trueSharing = true
+    if (conflict && !line.trueSharing) {
+      this.markTrueSharing(line, `Core ${core} overlapped a byte recorded for another core`)
+    }
 
     for (let byte = offset; byte < offset + size; byte += 1) {
       if (kind === 'R') line.bytes[byte].readers.add(core)
@@ -455,8 +508,31 @@ export class CoherenceMachine {
     }
   }
 
+  private markTrueSharing(line: DirectoryLine, detail: string): void {
+    if (line.trueSharing) return
+    line.trueSharing = true
+    line.hysteresis = Math.min(HC_MAX, line.hysteresis + 1)
+    this.metrics.trueSharingConflicts += 1
+    this.send('SAM', 'Directory', 'TS_SET', `${detail}; HC=${line.hysteresis}`, 'metadata')
+  }
+
+  private resetDetectionWindow(line: DirectoryLine): void {
+    line.fetchCount = 0
+    line.invalidationCount = 0
+    line.trueSharing = false
+    line.detectedFalseSharing = false
+    for (const byte of line.bytes) {
+      byte.readers.clear()
+      byte.writers.clear()
+    }
+    for (const copy of line.copies) {
+      copy.readMask.fill(false)
+      copy.writeMask.fill(false)
+    }
+  }
+
   private fetch(line: DirectoryLine, _request: 'GetS' | 'GetX' | 'Upgrade'): void {
-    line.fetchCount = Math.min(127, line.fetchCount + 1)
+    line.fetchCount = Math.min(COUNTER_MAX, line.fetchCount + 1)
     this.metrics.fetchRequests += 1
   }
 
@@ -466,7 +542,12 @@ export class CoherenceMachine {
     requester: number,
     type: 'Fwd_GetS' | 'Fwd_GetX',
   ): void {
-    line.invalidationCount = Math.min(127, line.invalidationCount + 1)
+    // A read miss from an M owner uses Fwd_GetS: the owner downgrades to S
+    // and supplies data, but its copy is not invalidated. Count IC only for
+    // an exclusive request that actually requires invalidation/ownership loss.
+    if (type === 'Fwd_GetX') {
+      line.invalidationCount = Math.min(COUNTER_MAX, line.invalidationCount + 1)
+    }
     this.metrics.interventions += 1
     this.send('Directory', `Core ${owner}`, type, `requested by Core ${requester}`, 'invalidation')
   }
@@ -479,7 +560,7 @@ export class CoherenceMachine {
     copy.dirtyMask.fill(false)
     line.sharers.delete(core)
     if (line.owner === core) line.owner = null
-    line.invalidationCount = Math.min(127, line.invalidationCount + 1)
+    line.invalidationCount = Math.min(COUNTER_MAX, line.invalidationCount + 1)
     this.metrics.invalidations += 1
     this.send('Directory', `Core ${core}`, 'Invalidate', reason, 'invalidation')
     this.send(`Core ${core}`, 'Directory', 'InvAck', 'copy invalidated', 'invalidation')
