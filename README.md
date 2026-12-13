@@ -1,7 +1,6 @@
 # ACA Simulation Lab
 
-A unified interactive project for an **Advanced Computer Architecture** course.
-It combines three computer-architecture laboratories behind one themed launcher:
+An interactive simulator for exploring how processors schedule instructions and how caches manage data. It combines three laboratories behind one launcher:
 
 1. **Dynamic Scheduling Lab** — cycle-accurate Scoreboard and Tomasulo
 2. **Cache Replacement Lab** — set-associative cache visualization and policy comparison
@@ -38,7 +37,7 @@ all three labs without running separate frontends.
 - FSDetect fetch/invalidation counters and true-sharing conflict detection
 - FSLite PRV mode with precise dirty-byte merge at the LLC
 - Same-trace MESI/FSDetect/FSLite comparison and invariant checking
-- [توضیح ساده و مرحله‌به‌مرحله‌ی FSDetect، FSLite و شبیه‌ساز](docs/fsdetect-fslite-simple-fa.md)
+- [Step-by-step FSDetect and FSLite walkthrough in Persian](docs/fsdetect-fslite-simple-fa.md)
 - [Model, paper correspondence, trace format, and verification notes](docs/cache-coherence-lab.md)
 
 ## Project structure
@@ -83,20 +82,9 @@ npm test
 This runs the replacement-cache and coherence-protocol tests, TypeScript
 checks for all three labs, and the production frontend build.
 
-## فارسی
-
-این پروژه سه شبیه‌ساز درس معماری کامپیوتر پیشرفته را در یک رابط مشترک ادغام
-می‌کند. پس از نصب وابستگی‌ها، با دستور `npm run dev` هم API کش و هم رابط اصلی
-اجرا می‌شوند. صفحه‌ی نخست برای انتخاب شبیه‌ساز است و از نوار بالای هر صفحه نیز
-می‌توان مستقیماً بین سه آزمایشگاه جابه‌جا شد.
-
 ## Technology
 
 - React 19 + TypeScript + Vite
 - FastAPI + Python
 - Recharts
 - Browser hash navigation (works without a routing server)
-
-## License
-
-This repository is intended as an educational course project.
